@@ -87,7 +87,7 @@ description: "收录了 API 集成中最常见的错误和问题，包括认证�
   <Accordion title="响应数据与预期不符" icon="magnifying-glass">
     如果 API 返回的数据与你预期的不一致，请从以下几个角度排查：
 
-    1. **确认请求的资源 ID 正确** — 检查请求路径或参数中的资源 ID（如 `user_id`、`order_id`）是否准确，避免因拼写错误或环境混用（测试/生产）导致查询到错误的资源。
+    1. **确认请求的资源 ID 正确** — 检查请求路径或参数中的资源 ID（如 `user_id`、`file_id`）是否准确，避免因拼写错误或环境混用（测试/生产）导致查询到错误的资源。
 
     2. **检查过滤参数是否生效** — 如果使用了查询过滤参数（如 `status=active`），确认参数名称和值的格式与文档一致，注意大小写和枚举值的拼写。
 
@@ -103,10 +103,10 @@ description: "收录了 API 集成中最常见的错误和问题，包括认证�
 
     ```http
     # 第一页
-    GET /v1/orders?per_page=50
+    GET /data?per_page=50
 
     # 从响应中获取 next_cursor，传入下一次请求
-    GET /v1/orders?per_page=50&cursor=eyJpZCI6MTIzfQ==
+    GET /data?per_page=50&cursor=eyJpZCI6MTIzfQ==
     ```
 
     游标分页以数据的唯一标识为锚点，不受数据插入和删除的影响，可确保遍历的完整性和唯一性。

@@ -29,10 +29,9 @@ API 采用 **RESTful** 风格设计。资源通过 URL 路径唯一标识，对�
 | `GET` | 获取资源（单个或列表） | `GET /users` / `GET /users/{id}` |
 | `POST` | 创建新资源 | `POST /users` |
 | `PUT` | 全量更新资源 | `PUT /users/{id}` |
-| `PATCH` | 局部更新资源 | `PATCH /users/{id}` |
 | `DELETE` | 删除资源 | `DELETE /users/{id}` |
 
-资源路径遵循复数名词命名规范（如 `/users`、`/orders`），嵌套资源通过层级路径表达（如 `/users/{id}/orders`）。
+资源路径遵循复数名词命名规范（如 `/users`、`/files`、`/webhooks`），集合中的单个资源通过 `/{id}` 路径加以标识（如 `/users/{id}`、`/webhooks/{id}`）。
 
 ## 数据格式
 

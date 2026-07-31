@@ -13,7 +13,7 @@ description: "学习如何正确构造 API 请求，包括必填请求头、路�
 | 请求头字段 | 是否必填 | 说明 |
 |---|---|---|
 | `Authorization: Bearer <token>` | **必填** | 用于身份认证的 API 密钥，格式为 Bearer Token |
-| `Content-Type: application/json` | POST / PUT / PATCH 时必填 | 声明请求体的数据格式为 JSON |
+| `Content-Type: application/json` | POST / PUT 时必填 | 声明请求体的数据格式为 JSON |
 | `Accept: application/json` | 推荐 | 明确告知服务端你期望接收 JSON 格式的响应 |
 
 <Warning>
@@ -63,7 +63,7 @@ GET /users?page=1&limit=20&sort=created_at
 
 ## 请求体
 
-对于 `POST` 和 `PUT` / `PATCH` 请求，你需要在请求体中以 JSON 格式提供资源数据。请确保同时设置了 `Content-Type: application/json` 请求头。
+对于 `POST` 和 `PUT` 请求，你需要在请求体中以 JSON 格式提供资源数据。请确保同时设置了 `Content-Type: application/json` 请求头。
 
 **创建用户的请求体示例：**
 

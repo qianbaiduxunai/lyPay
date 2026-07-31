@@ -1,7 +1,7 @@
 ---
 title: "API 集成最佳实践 — 安全、性能与可靠性"
 sidebarTitle: "最佳实践"
-description: "API 集成的安全规范、性能优化技巧和错误处理策略，帮助你构建稳定、安全、高效的集成方案。"
+description: "涵盖 API 集成的安全规范、性能优化技巧与错误处理策略，帮助你构建稳定、安全、高效的生产级集成方案。"
 ---
 
 遵循以下最佳实践可以帮助你构建更安全、更高效的 API 集成，减少潜在风险和不必要的排查工作。
@@ -35,15 +35,15 @@ description: "API 集成的安全规范、性能优化技巧和错误处理策�
     ```python
     # 推荐：分页获取数据
     cursor = None
-    all_orders = []
+    all_records = []
 
     while True:
         params = {"per_page": 50}
         if cursor:
             params["cursor"] = cursor
 
-        response = client.orders.list(**params)
-        all_orders.extend(response.data)
+        response = client.data.list(**params)
+        all_records.extend(response.data)
 
         if not response.next_cursor:
             break
@@ -58,8 +58,8 @@ description: "API 集成的安全规范、性能优化技巧和错误处理策�
     |----------|------------|
     | 用户基本信息 | 5 — 10 分钟 |
     | 应用配置项 | 10 — 30 分钟 |
-    | 价格/费率表 | 1 小时 |
-    | 实时订单状态 | 不建议缓存 |
+    | 文件元数据 | 1 小时 |
+    | 实时数据记录 | 不建议缓存 |
 
     缓存时请务必在密钥维度进行隔离，避免不同用户之间的数据串扰。
   </Accordion>
@@ -82,9 +82,9 @@ description: "API 集成的安全规范、性能优化技巧和错误处理策�
     async def fetch_all(ids):
         semaphore = asyncio.Semaphore(10)  # 最大并发 10
 
-        async def fetch_one(item_id):
+        async def fetch_one(user_id):
             async with semaphore:
-                return await client.items.get(item_id)
+                return await client.users.get(user_id)
 
         return await asyncio.gather(*[fetch_one(i) for i in ids])
     ```
@@ -105,7 +105,7 @@ description: "API 集成的安全规范、性能优化技巧和错误处理策�
     session.headers.update({"Authorization": "Bearer sk_live_xxx"})
 
     # 在应用生命周期内复用同一个 session
-    response = session.get("https://api.example.com/v1/orders")
+    response = session.get("https://api.example.com/v1/users")
     ```
   </Accordion>
 </AccordionGroup>
@@ -194,8 +194,8 @@ def with_retry(max_retries=3, base_delay=1.0, max_delay=60.0):
 
 # 使用示例
 @with_retry(max_retries=3, base_delay=1.0)
-def get_order(order_id):
-    return client.orders.get(order_id)
+def get_user(user_id):
+    return client.users.get(user_id)
 ```
 
 ## 集成清单

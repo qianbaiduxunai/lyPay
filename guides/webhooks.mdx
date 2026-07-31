@@ -73,14 +73,7 @@ Webhook 允许 API 在资源状态发生变化时主动向你的服务器推送�
 </Step>
 
 <Step title="测试端点连通性">
-  注册成功后，在控制台的 Webhook 列表页点击 **发送测试事件**，或通过 API 触发测试推送：
-
-  ```http
-  POST /webhooks/wh_abc123/test
-  Authorization: Bearer your_api_key_here
-  ```
-
-  系统将向你的端点发送一条类型为 `webhook.test` 的测试事件。检查服务器日志，确认端点已正确接收并响应 `200 OK`。
+  注册成功后，登录控制台，在 Webhook 列表页找到刚创建的端点，点击 **发送测试事件**。系统将向你的端点发送一条类型为 `webhook.test` 的测试事件。检查服务器日志，确认端点已正确接收并响应 `200 OK`。
 </Step>
 
 </Steps>

@@ -1,0 +1,87 @@
+---
+title: "API 核心概念总览 — 架构与设计原则"
+sidebarTitle: "总览"
+description: "了解 API 的整体架构设计、Base URL、资源命名规范和 HTTP 方法约定，建立集成基础认知。"
+---
+
+本页介绍 API 的核心设计原则，包括 Base URL、资源模型、HTTP 方法约定和数据格式，帮助你在集成前建立完整的认知框架。
+
+## Base URL
+
+所有 API 请求均指向以下根地址：
+
+```
+https://api.example.com/v1
+```
+
+<Warning>
+  API 仅支持 **HTTPS** 协议。所有通过 HTTP 发起的请求将被拒绝，以确保数据在传输过程中的安全性。
+</Warning>
+
+请确保你的客户端支持 TLS 1.2 或更高版本，并在所有请求 URL 前缀使用 `https://`。
+
+## 资源模型
+
+API 采用 **RESTful** 风格设计。资源通过 URL 路径唯一标识，对资源的操作类型通过标准 HTTP 方法加以区分，使接口语义清晰且易于理解。
+
+| HTTP 方法 | 语义 | 示例 |
+|---|---|---|
+| `GET` | 获取资源（单个或列表） | `GET /users` / `GET /users/{id}` |
+| `POST` | 创建新资源 | `POST /users` |
+| `PUT` | 全量更新资源 | `PUT /users/{id}` |
+| `PATCH` | 局部更新资源 | `PATCH /users/{id}` |
+| `DELETE` | 删除资源 | `DELETE /users/{id}` |
+
+资源路径遵循复数名词命名规范（如 `/users`、`/orders`），嵌套资源通过层级路径表达（如 `/users/{id}/orders`）。
+
+## 数据格式
+
+所有请求体与响应体均使用 **JSON** 格式（`application/json`）进行数据交换。
+
+- **发送请求时**：需在请求头中设置 `Content-Type: application/json`，并将请求体序列化为合法的 JSON 字符串。
+- **接收响应时**：响应头中将包含 `Content-Type: application/json`，你可以直接将响应体反序列化为对应的数据结构。
+
+```http
+POST /v1/users HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "张三",
+  "email": "zhangsan@example.com"
+}
+```
+
+<Note>
+  日期与时间字段统一使用 **ISO 8601** 格式，并以 UTC 时区表示，例如：`2024-01-15T08:00:00Z`。
+</Note>
+
+## 请求 ID
+
+每个 API 响应都会在响应头中携带一个唯一的 `X-Request-Id` 字段：
+
+```http
+X-Request-Id: req_xyz789abc123
+```
+
+此 ID 用于在服务端日志中唯一标识该次请求，便于追踪问题和辅助调试。**当你遇到异常或需要联系技术支持时，请务必提供此 ID**，以便我们快速定位问题。
+
+---
+
+## 深入了解
+
+<CardGroup cols={2}>
+  <Card title="请求格式" icon="paper-plane" href="/concepts/requests">
+    学习如何正确构造请求头、路径参数、查询参数和请求体。
+  </Card>
+  <Card title="响应格式" icon="circle-check" href="/concepts/responses">
+    了解统一的响应体结构、分页信息和 HTTP 状态码。
+  </Card>
+  <Card title="错误处理" icon="triangle-exclamation" href="/concepts/errors">
+    了解结构化错误响应格式与常见错误码的处理方式。
+  </Card>
+  <Card title="速率限制" icon="gauge-high" href="/guides/rate-limiting">
+    了解 API 的调用频率上限与超限后的处理策略。
+  </Card>
+</CardGroup>

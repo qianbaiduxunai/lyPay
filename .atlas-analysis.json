@@ -1,0 +1,96 @@
+{
+  "projectType": "api-service",
+  "projectName": "API 文档",
+  "projectDescription": "一套完整的 API 参考文档，帮助开发者快速集成和使用平台提供的各项服务。",
+  "theme": "luma",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "指南",
+        "groups": [
+          {
+            "group": "快速开始",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "核心概念",
+            "pages": [
+              "concepts/overview",
+              "concepts/requests",
+              "concepts/responses",
+              "concepts/errors"
+            ]
+          },
+          {
+            "group": "进阶指南",
+            "pages": [
+              "guides/pagination",
+              "guides/rate-limiting",
+              "guides/webhooks",
+              "guides/sdks"
+            ]
+          },
+          {
+            "group": "常见问题",
+            "pages": [
+              "faq/troubleshooting",
+              "faq/best-practices"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API 参考",
+        "groups": [
+          {
+            "group": "API 概览",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/versioning"
+            ]
+          },
+          {
+            "group": "资源端点",
+            "pages": [
+              "api-reference/users",
+              "api-reference/data",
+              "api-reference/files",
+              "api-reference/webhooks-api"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "RESTful API 接口",
+    "多种认证方式（API Key / OAuth 2.0）",
+    "标准化请求与响应格式（JSON）",
+    "分页与过滤支持",
+    "Webhook 事件推送",
+    "速率限制与配额管理",
+    "多语言 SDK 支持",
+    "详细的错误码说明"
+  ],
+  "publicApiSurface": [
+    "GET /users",
+    "POST /users",
+    "GET /users/{id}",
+    "PUT /users/{id}",
+    "DELETE /users/{id}",
+    "GET /data",
+    "POST /data",
+    "GET /files",
+    "POST /files/upload",
+    "GET /webhooks",
+    "POST /webhooks",
+    "DELETE /webhooks/{id}"
+  ]
+}

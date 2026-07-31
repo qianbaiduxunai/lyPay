@@ -1,0 +1,259 @@
+---
+title: "Webhook 管理 API — 端点注册与删除"
+sidebarTitle: "Webhook /webhooks"
+description: "通过 API 管理 Webhook 端点：列出已注册端点、创建新的 Webhook 订阅以及删除不再使用的端点。"
+---
+
+Webhook 管理 API 允许你通过代码动态注册和管理事件推送端点，无需登录控制台即可完成 Webhook 的全生命周期管理。你可以为不同的业务系统注册独立的端点，并精细控制每个端点订阅的事件类型。
+
+<Info>
+  在调用 Webhook 管理 API 之前，建议先阅读 [Webhook 配置指南](/guides/webhooks) 以了解可订阅的事件类型列表及其 Payload 格式。
+</Info>
+
+---
+
+## GET /webhooks — 列出 Webhook 端点
+
+返回当前账户下所有已注册的 Webhook 端点列表。
+
+### 示例请求
+
+```bash
+curl -X GET https://api.example.com/v1/webhooks \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": [
+    {
+      "id": "wh_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+      "url": "https://your-service.example.com/webhooks/events",
+      "events": [
+        "user.created",
+        "user.deleted",
+        "file.uploaded"
+      ],
+      "status": "active",
+      "created_at": "2024-06-01T08:00:00Z"
+    },
+    {
+      "id": "wh_02IYA0L4N3Q8R5S6T7U8V9W0Y",
+      "url": "https://monitoring.example.com/hooks/platform",
+      "events": [
+        "data.created",
+        "data.updated"
+      ],
+      "status": "disabled",
+      "created_at": "2024-06-10T15:30:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 2,
+    "has_next": false
+  }
+}
+```
+
+---
+
+## POST /webhooks — 创建 Webhook
+
+注册一个新的 Webhook 端点，指定接收事件的 URL 和订阅的事件类型列表。
+
+<Warning>
+  `secret` 字段只在创建时返回一次，请立即保存。之后调用 GET 接口不会再返回此字段。请将密钥安全存储于你的服务端环境变量或密钥管理系统中，用于验证收到的 Webhook 请求签名。
+</Warning>
+
+### 请求体参数
+
+<ParamField body="url" type="string" required>
+  接收 Webhook 事件推送的端点 URL。**必须使用 HTTPS**，不支持 HTTP 明文地址。该 URL 需能在公网被访问，并在收到推送后于 5 秒内返回 `2xx` 状态码。
+</ParamField>
+
+<ParamField body="events" type="array" required>
+  订阅的事件类型数组，至少包含一个事件类型。例如 `["user.created", "file.uploaded"]`。传入 `["*"]` 可订阅所有事件。可用事件类型请参考 [Webhook 配置指南](/guides/webhooks)。
+</ParamField>
+
+<ParamField body="secret" type="string">
+  用于 HMAC-SHA256 签名验证的密钥（可选）。如果不提供，系统将自动生成一个安全的随机密钥。推荐使用系统自动生成的密钥。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X POST https://api.example.com/v1/webhooks \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "url": "https://your-service.example.com/webhooks/events",
+    "events": [
+      "user.created",
+      "user.updated",
+      "file.uploaded"
+    ]
+  }'
+```
+
+### 示例响应（201 Created）
+
+```json
+{
+  "data": {
+    "id": "wh_03JZB1M5O4R9S6T7U8V9W0X1Z",
+    "url": "https://your-service.example.com/webhooks/events",
+    "events": [
+      "user.created",
+      "user.updated",
+      "file.uploaded"
+    ],
+    "status": "active",
+    "secret": "whsec_4a8b2c9d1e6f3a7b5c0d2e8f1a4b6c9d",
+    "created_at": "2024-07-01T13:00:00Z"
+  }
+}
+```
+
+<Tip>
+  收到 Webhook 推送后，可通过验证请求头中的 `X-Webhook-Signature` 字段确认事件来源的合法性。签名算法为 HMAC-SHA256，以 `secret` 作为密钥，对原始请求体进行签名。
+</Tip>
+
+---
+
+## GET /webhooks/\{id\} — 获取 Webhook 详情
+
+根据 Webhook ID 获取指定端点的详细配置信息。出于安全考虑，响应中不包含 `secret` 字段。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  Webhook 端点的唯一标识符，格式为 `wh_` 前缀加随机字符串，例如 `wh_01HXZ9K3M2P7Q8R4S5T6V7W8X`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET https://api.example.com/v1/webhooks/wh_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "wh_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "url": "https://your-service.example.com/webhooks/events",
+    "events": [
+      "user.created",
+      "user.deleted",
+      "file.uploaded"
+    ],
+    "status": "active",
+    "created_at": "2024-06-01T08:00:00Z"
+  }
+}
+```
+
+---
+
+## PUT /webhooks/\{id\} — 更新 Webhook
+
+更新指定 Webhook 端点的配置，包括接收 URL、订阅事件列表和启用状态。支持部分更新，未传入的字段保持不变。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要更新的 Webhook 端点的唯一标识符。
+</ParamField>
+
+### 请求体参数
+
+<ParamField body="url" type="string">
+  新的接收端点 URL，必须使用 HTTPS。
+</ParamField>
+
+<ParamField body="events" type="array">
+  新的事件订阅列表，将**完整替换**原有的订阅列表（非追加）。如需添加一个新事件，请传入包含原有事件和新事件的完整列表。
+</ParamField>
+
+<ParamField body="status" type="string">
+  端点启用状态，可选值：
+  - `active`：启用，正常接收事件推送
+  - `disabled`：停用，暂停接收事件推送（不会删除配置）
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X PUT https://api.example.com/v1/webhooks/wh_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "events": [
+      "user.created",
+      "user.updated",
+      "user.deleted",
+      "file.uploaded"
+    ],
+    "status": "active"
+  }'
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "wh_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "url": "https://your-service.example.com/webhooks/events",
+    "events": [
+      "user.created",
+      "user.updated",
+      "user.deleted",
+      "file.uploaded"
+    ],
+    "status": "active",
+    "created_at": "2024-06-01T08:00:00Z"
+  }
+}
+```
+
+---
+
+## DELETE /webhooks/\{id\} — 删除 Webhook
+
+永久删除指定的 Webhook 端点。删除后该端点将不再接收任何事件推送。删除成功返回 `204 No Content`，无响应体。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要删除的 Webhook 端点的唯一标识符。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X DELETE https://api.example.com/v1/webhooks/wh_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key"
+```
+
+### 示例响应（204 No Content）
+
+```
+HTTP/1.1 204 No Content
+```
+
+响应体为空。
+
+<Info>
+  如果你只是想暂时停止某个端点接收推送，建议使用 PUT 接口将 `status` 设置为 `disabled`，而不是直接删除。这样可以保留配置，方便之后重新启用。
+</Info>

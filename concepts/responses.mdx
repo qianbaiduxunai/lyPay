@@ -1,0 +1,128 @@
+---
+title: "解读 API 响应 — 数据结构与状态码说明"
+sidebarTitle: "响应格式"
+description: "了解 API 统一的响应体结构、分页信息、HTTP 状态码含义，以及元数据字段的使用方式。"
+---
+
+所有 API 响应均采用统一的 JSON 结构返回数据：核心内容位于 `data` 字段，列表接口附带 `pagination` 分页信息，并通过标准 HTTP 状态码传达请求结果。本页将帮助你快速理解响应格式，以便在代码中正确处理返回数据。
+
+## 响应结构
+
+### 单对象响应
+
+当请求返回单个资源时，响应体的 `data` 字段为一个 JSON 对象：
+
+```json
+{
+  "data": {
+    "id": "usr_001",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "created_at": "2024-01-15T08:00:00Z"
+  }
+}
+```
+
+### 列表响应
+
+当请求返回多个资源时，`data` 字段为 JSON 数组，并附带 `pagination` 分页对象：
+
+```json
+{
+  "data": [
+    {
+      "id": "usr_001",
+      "name": "张三",
+      "email": "zhangsan@example.com",
+      "created_at": "2024-01-15T08:00:00Z"
+    },
+    {
+      "id": "usr_002",
+      "name": "李四",
+      "email": "lisi@example.com",
+      "created_at": "2024-01-16T09:30:00Z"
+    }
+  ],
+  "pagination": {
+    "total": 100,
+    "page": 1,
+    "per_page": 20,
+    "next_cursor": "cursor_abc123"
+  }
+}
+```
+
+### 响应字段说明
+
+<ResponseField name="data" type="object | array" required>
+  响应的核心数据内容。单对象接口返回 JSON 对象，列表接口返回 JSON 数组。
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  列表接口专属的分页信息对象，仅在请求列表资源时出现。
+
+  <Expandable title="pagination 字段详情">
+    <ResponseField name="pagination.total" type="integer">
+      符合当前查询条件的资源总数量，与当前页的数据条数无关。
+    </ResponseField>
+
+    <ResponseField name="pagination.page" type="integer">
+      当前响应所对应的页码，从 `1` 开始计数。
+    </ResponseField>
+
+    <ResponseField name="pagination.per_page" type="integer">
+      每页返回的最大资源数量，与请求时传入的 `limit` 参数对应，默认为 `20`。
+    </ResponseField>
+
+    <ResponseField name="pagination.next_cursor" type="string">
+      下一页数据的游标值。将此值作为下次请求的 `cursor` 参数，即可获取下一页。若该字段为 `null`，则表示已到达最后一页。
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## HTTP 状态码
+
+API 使用标准的 HTTP 状态码表示请求的处理结果：
+
+| 状态码 | 名称 | 说明 |
+|---|---|---|
+| `200` | OK | 请求成功，响应体中包含请求的资源数据 |
+| `201` | Created | 资源创建成功，响应体中包含新建资源的完整数据 |
+| `204` | No Content | 请求成功但无响应体（常见于 DELETE 操作） |
+| `400` | Bad Request | 请求格式错误，例如 JSON 语法无效或缺少必填参数 |
+| `401` | Unauthorized | 身份认证失败，API 密钥缺失、格式错误或已失效 |
+| `403` | Forbidden | 认证通过，但当前密钥无权限执行此操作 |
+| `404` | Not Found | 请求的资源不存在，请检查路径参数中的 ID 是否正确 |
+| `422` | Unprocessable Entity | 请求参数校验失败，例如字段类型不匹配或超出长度限制 |
+| `429` | Too Many Requests | 超出速率限制，请参考响应头中的 `X-RateLimit-Reset` 字段后重试 |
+| `500` | Internal Server Error | 服务端发生内部错误，请稍后重试或联系技术支持 |
+
+<Info>
+  `2xx` 状态码表示请求被成功处理；`4xx` 表示客户端错误，通常需要修改请求后重试；`5xx` 表示服务端错误，建议实现自动重试逻辑。
+</Info>
+
+## 响应头
+
+除响应体外，每个响应的头部还会携带以下元数据字段：
+
+| 响应头字段 | 说明 |
+|---|---|
+| `X-Request-Id` | 本次请求的唯一标识符，遇到问题时请提供此值以联系支持 |
+| `X-RateLimit-Limit` | 当前时间窗口内允许的最大请求次数 |
+| `X-RateLimit-Remaining` | 当前时间窗口内剩余的可用请求次数 |
+| `X-RateLimit-Reset` | 速率限制重置的 Unix 时间戳（秒），届时请求计数将清零 |
+
+**示例响应头：**
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+X-Request-Id: req_xyz789abc123
+X-RateLimit-Limit: 1000
+X-RateLimit-Remaining: 987
+X-RateLimit-Reset: 1705305600
+```
+
+<Tip>
+  建议在代码中记录每次响应的 `X-Request-Id`，以便在排查问题时能够快速向支持团队提供上下文信息。
+</Tip>

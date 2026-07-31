@@ -1,0 +1,145 @@
+---
+title: "API 参考概览 — 端点列表与调用规范"
+sidebarTitle: "概览"
+description: "所有可用 API 端点的目录，包括 Base URL、通用请求头要求和响应格式约定，是调用任何端点的起点。"
+---
+
+本页列出所有可用的 API 端点分类，并说明调用所有端点时通用的规范——包括 Base URL、认证头、内容类型和响应结构。在开始调用任何具体端点之前，建议你先完整阅读本页内容，以确保请求格式正确。
+
+## Base URL
+
+所有 API 请求均以以下地址为基础路径：
+
+<Info>
+  **Base URL**
+
+  ```
+  https://api.example.com/v1
+  ```
+
+  所有请求必须使用 HTTPS，不支持 HTTP 明文请求。
+</Info>
+
+## 通用请求头
+
+无论调用哪个端点，以下请求头均适用。请在每次请求中正确设置它们，以确保请求被服务器正确识别和处理。
+
+| 请求头            | 是否必填                   | 说明与示例值                                         |
+| ----------------- | -------------------------- | ---------------------------------------------------- |
+| `Authorization`   | **必填**                   | Bearer 令牌认证，格式：`Bearer sk_live_your_key`     |
+| `Content-Type`    | POST / PUT 请求时**必填**  | 请求体格式，固定值：`application/json`               |
+| `Accept`          | 推荐                       | 期望响应格式，推荐值：`application/json`             |
+
+<Tip>
+  如果你在调用 POST 或 PUT 端点时遇到 `415 Unsupported Media Type` 错误，通常是因为未设置 `Content-Type: application/json` 请求头。
+</Tip>
+
+## 端点目录
+
+以下是当前 API 支持的所有资源分类，点击卡片可跳转到对应的详细端点参考页。
+
+<CardGroup cols={2}>
+  <Card title="用户管理" icon="users" href="/api-reference/users">
+    **`/users`**
+
+    创建、列出、更新和删除用户资源，支持按角色过滤和分页查询。
+  </Card>
+  <Card title="数据资源" icon="database" href="/api-reference/data">
+    **`/data`**
+
+    管理平台数据条目，支持键值存储、元数据附加及按时间范围检索。
+  </Card>
+  <Card title="文件管理" icon="file" href="/api-reference/files">
+    **`/files`**
+
+    上传、列举文件资源并获取预签名下载链接，支持最大 100MB 文件。
+  </Card>
+  <Card title="Webhook 管理" icon="webhook" href="/api-reference/webhooks-api">
+    **`/webhooks`**
+
+    动态注册和管理事件推送端点，支持创建、查询和删除 Webhook 订阅。
+  </Card>
+</CardGroup>
+
+## 通用响应格式
+
+所有端点均返回 JSON 格式的响应体，并遵循统一的结构约定。
+
+### 成功响应
+
+当请求成功时，HTTP 状态码为 `2xx`，响应体包含实际返回的资源数据或操作结果：
+
+```json
+{
+  "data": {
+    "id": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "role": "member",
+    "created_at": "2024-06-01T08:00:00Z",
+    "updated_at": "2024-06-15T10:30:00Z"
+  }
+}
+```
+
+对于列表类端点，响应体还会包含分页信息：
+
+```json
+{
+  "data": [
+    {
+      "id": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+      "name": "张三",
+      "email": "zhangsan@example.com",
+      "role": "member"
+    },
+    {
+      "id": "usr_02IYA0L4N3Q8R5S6T7U8V9W0Y",
+      "name": "李四",
+      "email": "lisi@example.com",
+      "role": "admin"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 158,
+    "has_next": true
+  }
+}
+```
+
+### 错误响应
+
+当请求失败时，HTTP 状态码为 `4xx`（客户端错误）或 `5xx`（服务端错误），响应体包含结构化的错误信息：
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "请求参数校验失败",
+    "details": [
+      {
+        "field": "email",
+        "issue": "邮箱格式不正确"
+      }
+    ]
+  }
+}
+```
+
+### 常见 HTTP 状态码
+
+| 状态码 | 含义                     | 典型场景                             |
+| ------ | ------------------------ | ------------------------------------ |
+| `200`  | OK                       | GET、PUT 请求成功                    |
+| `201`  | Created                  | POST 请求成功，资源已创建            |
+| `204`  | No Content               | DELETE 请求成功，无响应体            |
+| `400`  | Bad Request              | 请求参数格式错误或缺少必填字段       |
+| `401`  | Unauthorized             | `Authorization` 头缺失或令牌无效     |
+| `403`  | Forbidden                | 令牌有效但权限不足                   |
+| `404`  | Not Found                | 请求的资源不存在                     |
+| `409`  | Conflict                 | 资源已存在，如邮箱重复               |
+| `413`  | Request Entity Too Large | 请求体超过大小限制（如文件上传）     |
+| `429`  | Too Many Requests        | 超出速率限制，请稍后重试             |
+| `500`  | Internal Server Error    | 服务端错误，请联系技术支持           |

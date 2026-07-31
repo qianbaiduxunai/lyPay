@@ -1,0 +1,185 @@
+---
+title: "文件管理 API — 上传、列举与下载"
+sidebarTitle: "文件 /files"
+description: "文件端点完整参考：列出已上传文件、通过 multipart 上传新文件，以及获取文件下载链接的接口说明。"
+---
+
+文件 API 允许你上传、管理和访问平台上的文件资源。支持最大 100MB 的文件，支持常见格式（图片、PDF、CSV 等）。每个上传的文件都会获得一个持久化的唯一 ID 和一个可刷新的预签名下载链接。
+
+<Note>
+  上传文件大小上限为 **100MB**。超出大小限制时返回 `413 Request Entity Too Large`。如需上传更大的文件，请联系技术支持了解分片上传方案。
+</Note>
+
+---
+
+## GET /files — 列出文件
+
+返回当前账户下已上传的所有文件列表，支持按 MIME 类型过滤和分页查询。
+
+### 查询参数
+
+<ParamField query="page" type="integer" default="1">
+  页码，从 `1` 开始。
+</ParamField>
+
+<ParamField query="limit" type="integer" default="20">
+  每页返回的文件数量，最大值为 `100`。
+</ParamField>
+
+<ParamField query="mime_type" type="string">
+  按 MIME 类型过滤，例如 `image/png`、`application/pdf`、`text/csv`。支持通配符前缀，例如 `image/` 将匹配所有图片类型。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET "https://api.example.com/v1/files?page=1&limit=20&mime_type=application/pdf" \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": [
+    {
+      "id": "fil_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+      "name": "annual-report-2024.pdf",
+      "size": 2048576,
+      "mime_type": "application/pdf",
+      "url": "https://cdn.example.com/files/fil_01HXZ9K3M2P7Q8R4S5T6V7W8X/annual-report-2024.pdf",
+      "created_at": "2024-06-15T08:30:00Z"
+    },
+    {
+      "id": "fil_02IYA0L4N3Q8R5S6T7U8V9W0Y",
+      "name": "user-data-export.pdf",
+      "size": 512000,
+      "mime_type": "application/pdf",
+      "url": "https://cdn.example.com/files/fil_02IYA0L4N3Q8R5S6T7U8V9W0Y/user-data-export.pdf",
+      "created_at": "2024-06-20T11:00:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5,
+    "has_next": false
+  }
+}
+```
+
+---
+
+## POST /files/upload — 上传文件
+
+上传一个新文件到平台。此端点使用 `multipart/form-data` 编码，而非 JSON，请勿设置 `Content-Type: application/json` 请求头（由 HTTP 客户端自动设置正确的 multipart 边界）。
+
+<Info>
+  **注意：** 此端点使用 `multipart/form-data` 而非 JSON。请使用 `-F` 标志（cURL）或对应 HTTP 客户端的 multipart 上传方法，不要手动设置 `Content-Type` 请求头，让客户端自动生成包含 boundary 的值。
+</Info>
+
+### 请求体参数（Form Data）
+
+<ParamField body="file" type="binary" required>
+  要上传的文件二进制内容。文件大小不得超过 100MB。
+</ParamField>
+
+<ParamField body="name" type="string">
+  自定义文件名（可选）。如果不提供，将使用原始文件名。建议包含文件扩展名，例如 `my-document.pdf`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X POST https://api.example.com/v1/files/upload \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -F "file=@/path/to/your/file.pdf" \
+  -F "name=my-document.pdf"
+```
+
+### 示例响应（201 Created）
+
+```json
+{
+  "data": {
+    "id": "fil_03JZB1M5O4R9S6T7U8V9W0X1Z",
+    "name": "my-document.pdf",
+    "size": 1048576,
+    "mime_type": "application/pdf",
+    "url": "https://cdn.example.com/files/fil_03JZB1M5O4R9S6T7U8V9W0X1Z/my-document.pdf",
+    "created_at": "2024-07-01T12:00:00Z"
+  }
+}
+```
+
+---
+
+## GET /files/\{id\} — 获取文件信息
+
+根据文件 ID 获取指定文件的详细信息，包括一个有时效性的预签名下载链接。
+
+<Info>
+  响应中的 `download_url` 为预签名下载链接，**有效期为 1 小时**。请勿将此链接长期缓存；每次需要下载时，重新调用此端点获取新链接。
+</Info>
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  文件的唯一标识符，格式为 `fil_` 前缀加随机字符串，例如 `fil_01HXZ9K3M2P7Q8R4S5T6V7W8X`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET https://api.example.com/v1/files/fil_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "fil_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "name": "annual-report-2024.pdf",
+    "size": 2048576,
+    "mime_type": "application/pdf",
+    "url": "https://cdn.example.com/files/fil_01HXZ9K3M2P7Q8R4S5T6V7W8X/annual-report-2024.pdf",
+    "download_url": "https://cdn.example.com/files/fil_01HXZ9K3M2P7Q8R4S5T6V7W8X/annual-report-2024.pdf?token=eyJhbGciOiJIUzI1NiJ9...&expires=1720000000",
+    "created_at": "2024-06-15T08:30:00Z"
+  }
+}
+```
+
+---
+
+## DELETE /files/\{id\} — 删除文件
+
+永久删除指定文件及其存储内容。删除成功后返回 `204 No Content`，无响应体。
+
+<Warning>
+  文件删除操作不可逆，请谨慎操作。文件删除后，其存储内容、`url` 和 `download_url` 均将立即失效，任何持有该链接的用户将无法继续访问。
+</Warning>
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要删除的文件的唯一标识符。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X DELETE https://api.example.com/v1/files/fil_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key"
+```
+
+### 示例响应（204 No Content）
+
+```
+HTTP/1.1 204 No Content
+```
+
+响应体为空。

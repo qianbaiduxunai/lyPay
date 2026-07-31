@@ -1,0 +1,157 @@
+---
+title: "速率限制 — 请求配额与处理策略"
+sidebarTitle: "速率限制"
+description: "了解 API 的速率限制规则、如何通过响应头监控剩余配额，以及处理 429 错误的最佳实践。"
+---
+
+为保障服务稳定性，API 对每个密钥设有请求频率上限。了解限制规则和响应头信息，可以帮助你设计更健壮的集成方案。
+
+## 限制规则
+
+速率限制基于**滑动窗口**机制，每 60 秒重置一次计数。不同类型的端点适用不同的配额上限：
+
+| 端点类型 | 限制 | 说明 |
+|----------|------|------|
+| 默认接口 | **1000 次 / 分钟** | 适用于大多数读写接口 |
+| 批量端点 | **100 次 / 分钟** | 适用于 `/batch/*` 前缀接口 |
+| 文件上传 | **50 次 / 分钟** | 适用于 `/files/upload` 接口 |
+
+<Note>
+滑动窗口意味着限制是基于**过去 60 秒**内的请求数统计，而非固定的整分钟重置。例如，若你在 00:30 发送了 800 次请求，则在 01:30 之前仍受剩余配额约束。
+</Note>
+
+---
+
+## 速率限制响应头
+
+每次 API 响应都会包含以下请求头，帮助你实时监控当前配额使用情况：
+
+| 响应头 | 说明 |
+|--------|------|
+| `X-RateLimit-Limit` | 当前滑动窗口内的总配额 |
+| `X-RateLimit-Remaining` | 当前窗口内的剩余请求次数 |
+| `X-RateLimit-Reset` | 配额重置的 Unix 时间戳（秒） |
+| `Retry-After` | 仅在 `429` 响应中返回，建议等待的秒数 |
+
+**示例响应头：**
+
+```http
+X-RateLimit-Limit: 1000
+X-RateLimit-Remaining: 342
+X-RateLimit-Reset: 1705312800
+Retry-After: 18
+```
+
+---
+
+## 处理 429 错误
+
+当请求超出限制时，API 将返回 `429 Too Many Requests` 状态码。此时应暂停发送请求，等待 `Retry-After` 指定的秒数后再重试。
+
+推荐使用**指数退避（Exponential Backoff）**策略，在每次重试时逐步增大等待时间，避免集中冲击服务端：
+
+<CodeGroup>
+
+```python Python
+import time
+import requests
+
+def api_request_with_retry(url: str, headers: dict, max_retries: int = 3):
+    """
+    带指数退避重试的 API 请求封装。
+    当遇到 429 速率限制时，根据 Retry-After 头或指数退避等待后重试。
+    """
+    for attempt in range(max_retries):
+        response = requests.get(url, headers=headers)
+
+        if response.status_code == 429:
+            # 优先使用服务端建议的等待时间，否则使用指数退避
+            retry_after = int(response.headers.get("Retry-After", 2 ** attempt))
+            print(f"速率限制，等待 {retry_after} 秒后重试（第 {attempt + 1} 次）...")
+            time.sleep(retry_after)
+            continue
+
+        response.raise_for_status()
+        return response
+
+    raise Exception("超出最大重试次数，请稍后再试")
+
+
+# 使用示例
+headers = {"Authorization": "Bearer your_api_key_here"}
+response = api_request_with_retry(
+    "https://api.example.com/users",
+    headers=headers
+)
+print(response.json())
+```
+
+```javascript JavaScript
+async function apiRequestWithRetry(url, headers, maxRetries = 3) {
+  /**
+   * 带指数退避重试的 API 请求封装。
+   * 当遇到 429 速率限制时，根据 Retry-After 头或指数退避等待后重试。
+   */
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const response = await fetch(url, { headers });
+
+    if (response.status === 429) {
+      // 优先使用服务端建议的等待时间，否则使用指数退避
+      const retryAfter = parseInt(
+        response.headers.get("Retry-After") ?? String(2 ** attempt),
+        10
+      );
+      console.log(`速率限制，等待 ${retryAfter} 秒后重试（第 ${attempt + 1} 次）...`);
+      await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new Error(`请求失败：${response.status} ${response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  throw new Error("超出最大重试次数，请稍后再试");
+}
+
+// 使用示例
+const data = await apiRequestWithRetry(
+  "https://api.example.com/users",
+  { Authorization: "Bearer your_api_key_here" }
+);
+console.log(data);
+```
+
+</CodeGroup>
+
+---
+
+## 最佳实践
+
+遵循以下建议可以有效降低触发速率限制的概率，提升系统整体稳定性：
+
+<AccordionGroup>
+
+<Accordion title="在客户端实现请求队列，控制并发数">
+  避免同时发起大量并发请求。可以使用队列或并发池将请求串行化或限制并发数量。例如在 Python 中使用 `asyncio.Semaphore`，在 Node.js 中使用 `p-limit` 库控制并发上限。
+</Accordion>
+
+<Accordion title="主动监控剩余配额，在接近上限时降速">
+  解析每次响应中的 `X-RateLimit-Remaining` 和 `X-RateLimit-Reset` 头，当剩余配额低于阈值（如 10%）时，主动降低请求速率或暂停发送，而不是等到触发 429 后再处理。
+</Accordion>
+
+<Accordion title="使用批量接口减少请求次数">
+  如果需要操作多条记录，优先使用批量端点（如 `POST /users/batch`），将多个单条操作合并为一次请求。这可以显著降低接口调用次数，同时减少网络延迟。
+</Accordion>
+
+<Accordion title="合理缓存响应数据，避免重复请求">
+  对于不频繁变更的数据（如配置信息、用户详情），在客户端或服务端进行短期缓存（如 TTL 60 秒）。避免在每次使用时都发起新的 API 请求，从而大幅降低实际调用量。
+</Accordion>
+
+</AccordionGroup>
+
+<Warning>
+频繁触发速率限制可能导致 API 密钥被**临时暂停**。如果你的业务场景需要更高的请求配额，请联系我们的支持团队申请提升限额。
+</Warning>

@@ -1,0 +1,237 @@
+---
+title: "Webhook 配置与事件处理指南"
+sidebarTitle: "Webhook"
+description: "学习如何注册 Webhook 端点、订阅事件类型、验证签名，以及在接收端正确处理事件推送。"
+---
+
+Webhook 允许 API 在资源状态发生变化时主动向你的服务器推送通知，无需轮询即可实时感知事件。本指南介绍如何注册端点、验证签名和处理事件。
+
+## 支持的事件类型
+
+订阅 Webhook 时，可以选择接收以下一种或多种事件类型：
+
+| 事件类型 | 触发时机 |
+|----------|----------|
+| `user.created` | 新用户创建成功 |
+| `user.updated` | 用户信息（如邮箱、角色）发生更新 |
+| `user.deleted` | 用户账号被删除 |
+| `data.created` | 新数据条目创建成功 |
+| `data.updated` | 数据条目内容发生变更 |
+| `file.uploaded` | 文件上传至存储完成 |
+| `file.processed` | 文件处理（如转码、解析）完成 |
+
+---
+
+## 注册 Webhook
+
+你可以通过控制台界面或直接调用 API 完成 Webhook 端点的注册。
+
+<Steps>
+
+<Step title="通过控制台注册端点">
+  登录控制台，进入 **设置 → Webhook → 添加端点**。
+
+  在表单中填写：
+  - **端点 URL**：你的服务器接收事件的公网可访问地址，必须使用 HTTPS
+  - **订阅事件**：勾选需要接收的事件类型（可多选）
+  - **描述**（可选）：便于管理的备注说明
+
+  保存后，系统将自动生成一个 **Webhook 密钥**（Signing Secret），用于后续的签名验证。请妥善保存此密钥。
+</Step>
+
+<Step title="通过 API 注册端点">
+  发送 `POST /webhooks` 请求，在请求体中指定端点 URL 和订阅的事件列表：
+
+  ```http
+  POST /webhooks
+  Authorization: Bearer your_api_key_here
+  Content-Type: application/json
+
+  {
+    "url": "https://your-server.example.com/webhooks/handler",
+    "events": ["user.created", "user.updated", "file.uploaded"],
+    "description": "生产环境事件接收端点"
+  }
+  ```
+
+  **响应示例：**
+
+  ```json
+  {
+    "id": "wh_abc123",
+    "url": "https://your-server.example.com/webhooks/handler",
+    "events": ["user.created", "user.updated", "file.uploaded"],
+    "signing_secret": "whsec_xxxxxxxxxxxxxxxxxxxxxxxx",
+    "status": "active",
+    "created_at": "2024-01-15T08:00:00Z"
+  }
+  ```
+
+  <Warning>
+  `signing_secret` 字段仅在创建时返回一次，请立即保存。后续请求将不再展示完整密钥。
+  </Warning>
+</Step>
+
+<Step title="测试端点连通性">
+  注册成功后，在控制台的 Webhook 列表页点击 **发送测试事件**，或通过 API 触发测试推送：
+
+  ```http
+  POST /webhooks/wh_abc123/test
+  Authorization: Bearer your_api_key_here
+  ```
+
+  系统将向你的端点发送一条类型为 `webhook.test` 的测试事件。检查服务器日志，确认端点已正确接收并响应 `200 OK`。
+</Step>
+
+</Steps>
+
+---
+
+## Webhook 事件格式
+
+每次推送的事件均为 JSON 格式，包含事件 ID、类型、时间戳和具体数据：
+
+```json
+{
+  "id": "evt_001",
+  "type": "user.created",
+  "created_at": "2024-01-15T08:00:00Z",
+  "data": {
+    "id": "usr_001",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "role": "member",
+    "status": "active"
+  }
+}
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `id` | string | 事件的唯一标识符，可用于去重 |
+| `type` | string | 事件类型，格式为 `资源.动作` |
+| `created_at` | string | 事件发生时间（ISO 8601 格式，UTC） |
+| `data` | object | 触发事件的资源详情 |
+
+---
+
+## 验证签名
+
+为防止伪造请求，每次推送都会在请求头中附带 `X-Webhook-Signature`，其值为使用 **HMAC-SHA256** 算法、以 Webhook 密钥对请求体计算得出的十六进制摘要。
+
+**验证流程：**
+
+1. 从请求头中读取 `X-Webhook-Signature` 值
+2. 使用你保存的 Webhook 密钥（`signing_secret`）对原始请求体（`bytes`）计算 HMAC-SHA256
+3. 比较计算结果与请求头中的签名是否一致
+
+<CodeGroup>
+
+```python Python
+import hmac
+import hashlib
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+WEBHOOK_SECRET = "whsec_xxxxxxxxxxxxxxxxxxxxxxxx"  # 从环境变量读取
+
+
+def verify_webhook(payload_body: bytes, signature: str, secret: str) -> bool:
+    """
+    验证 Webhook 请求签名。
+    payload_body: 原始请求体的字节内容（不可先解析为 JSON）
+    signature:    请求头 X-Webhook-Signature 的值
+    secret:       注册 Webhook 时获得的签名密钥
+    """
+    expected = hmac.new(
+        secret.encode(),
+        payload_body,
+        hashlib.sha256
+    ).hexdigest()
+    # 使用 compare_digest 防止时序攻击
+    return hmac.compare_digest(expected, signature)
+
+
+@app.route("/webhooks/handler", methods=["POST"])
+def handle_webhook():
+    signature = request.headers.get("X-Webhook-Signature", "")
+    payload = request.get_data()  # 获取原始字节，不解析
+
+    if not verify_webhook(payload, signature, WEBHOOK_SECRET):
+        abort(401, "签名验证失败")
+
+    event = request.get_json()
+    print(f"收到事件：{event['type']}，ID：{event['id']}")
+
+    # 在此处处理具体事件逻辑...
+
+    return "", 200
+```
+
+```javascript JavaScript
+import crypto from "crypto";
+import express from "express";
+
+const app = express();
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET; // 从环境变量读取
+
+/**
+ * 验证 Webhook 请求签名。
+ * @param {Buffer} payloadBody - 原始请求体 Buffer
+ * @param {string} signature   - 请求头 X-Webhook-Signature 的值
+ * @param {string} secret      - 注册 Webhook 时获得的签名密钥
+ */
+function verifyWebhook(payloadBody, signature, secret) {
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(payloadBody)
+    .digest("hex");
+  // 使用 timingSafeEqual 防止时序攻击
+  return crypto.timingSafeEqual(
+    Buffer.from(expected, "hex"),
+    Buffer.from(signature, "hex")
+  );
+}
+
+// 使用 raw body 中间件保留原始字节
+app.post("/webhooks/handler", express.raw({ type: "application/json" }), (req, res) => {
+  const signature = req.headers["x-webhook-signature"] ?? "";
+
+  if (!verifyWebhook(req.body, signature, WEBHOOK_SECRET)) {
+    return res.status(401).json({ error: "签名验证失败" });
+  }
+
+  const event = JSON.parse(req.body.toString());
+  console.log(`收到事件：${event.type}，ID：${event.id}`);
+
+  // 在此处处理具体事件逻辑...
+
+  res.status(200).send();
+});
+```
+
+</CodeGroup>
+
+<Note>
+签名验证必须使用**原始请求体字节**，而非解析后的 JSON 对象。如果先将 body 转为 JSON 对象再序列化，可能因字段顺序或编码差异导致签名不匹配。
+</Note>
+
+---
+
+## 重试机制
+
+如果你的端点返回**非 2xx 状态码**（包括超时），系统会按以下时间间隔自动重试，最多重试 **3 次**：
+
+| 重试次数 | 等待时间 | 说明 |
+|----------|----------|------|
+| 第 1 次 | 1 分钟后 | 短暂延迟，适应临时故障 |
+| 第 2 次 | 5 分钟后 | 中等延迟 |
+| 第 3 次 | 30 分钟后 | 最终重试 |
+
+3 次重试均失败后，该事件将被标记为**投递失败**。你可以在控制台的 Webhook 事件日志中查看失败记录，并手动触发重新投递。
+
+为避免重试导致重复处理，建议你在业务逻辑中通过事件 `id` 字段实现**幂等性校验**。
+
+<Warning>
+Webhook 端点必须在 **5 秒**内响应，否则本次请求将被视为超时失败并触发重试。如果你需要执行数据库写入、调用第三方服务等耗时操作，请先立即返回 `200 OK`，再通过消息队列或后台任务异步处理事件内容。
+</Warning>

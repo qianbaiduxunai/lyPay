@@ -1,0 +1,245 @@
+---
+title: "用户管理 API — REST 端点参考"
+sidebarTitle: "用户 /users"
+description: "用户资源的完整 API 参考，涵盖列出、创建、获取、更新和删除用户的端点定义与代码示例。"
+---
+
+用户 API 提供对用户资源的完整 CRUD 操作。所有端点均需通过 `Authorization: Bearer <token>` 认证。用户资源是平台的核心实体，关联着权限、数据访问和操作审计等核心功能。
+
+---
+
+## GET /users — 列出所有用户
+
+返回当前账户下所有用户的分页列表，支持按角色过滤和多字段排序。
+
+### 查询参数
+
+<ParamField query="page" type="integer" default="1">
+  页码，从 `1` 开始。与 `limit` 参数配合使用实现分页。
+</ParamField>
+
+<ParamField query="limit" type="integer" default="20">
+  每页返回的用户数量，最大值为 `100`。
+</ParamField>
+
+<ParamField query="sort" type="string">
+  排序字段，支持 `created_at`（创建时间）、`updated_at`（更新时间）、`name`（姓名字母序）。默认降序，在字段名前加 `-` 表示升序，例如 `-created_at`。
+</ParamField>
+
+<ParamField query="role" type="string">
+  按角色过滤，可选值为 `admin`、`member`、`viewer`。不传则返回所有角色的用户。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET "https://api.example.com/v1/users?page=1&limit=20&role=member" \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": [
+    {
+      "id": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+      "name": "张三",
+      "email": "zhangsan@example.com",
+      "role": "member",
+      "created_at": "2024-06-01T08:00:00Z",
+      "updated_at": "2024-06-15T10:30:00Z"
+    },
+    {
+      "id": "usr_02IYA0L4N3Q8R5S6T7U8V9W0Y",
+      "name": "李四",
+      "email": "lisi@example.com",
+      "role": "member",
+      "created_at": "2024-06-03T14:20:00Z",
+      "updated_at": "2024-06-03T14:20:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 87,
+    "has_next": true
+  }
+}
+```
+
+---
+
+## POST /users — 创建用户
+
+创建一个新用户并将其加入当前账户。创建成功后返回 `201 Created` 状态码和完整的用户对象。
+
+### 请求体参数
+
+<ParamField body="name" type="string" required>
+  用户的显示名称，长度 1–100 个字符。
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  用户的邮箱地址，必须是有效的邮件格式，且在当前账户内唯一。用户将通过此邮箱接收激活通知。
+</ParamField>
+
+<ParamField body="role" type="string" default="member">
+  用户角色，可选值为：
+  - `admin`：管理员，拥有全部操作权限
+  - `member`：普通成员，拥有读写权限
+  - `viewer`：只读查看者，仅可查看数据
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X POST https://api.example.com/v1/users \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "name": "王五",
+    "email": "wangwu@example.com",
+    "role": "member"
+  }'
+```
+
+### 示例响应（201 Created）
+
+```json
+{
+  "data": {
+    "id": "usr_03JZB1M5O4R9S6T7U8V9W0X1Z",
+    "name": "王五",
+    "email": "wangwu@example.com",
+    "role": "member",
+    "created_at": "2024-07-01T09:15:00Z",
+    "updated_at": "2024-07-01T09:15:00Z"
+  }
+}
+```
+
+<Info>
+  用户创建成功后，系统会向其邮箱发送一封激活邀请邮件。用户需完成邮箱验证后方可登录。
+</Info>
+
+---
+
+## GET /users/\{id\} — 获取单个用户
+
+根据用户 ID 获取指定用户的详细信息。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  用户的唯一标识符，格式为 `usr_` 前缀加随机字符串，例如 `usr_01HXZ9K3M2P7Q8R4S5T6V7W8X`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET https://api.example.com/v1/users/usr_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "role": "member",
+    "created_at": "2024-06-01T08:00:00Z",
+    "updated_at": "2024-06-15T10:30:00Z"
+  }
+}
+```
+
+---
+
+## PUT /users/\{id\} — 更新用户
+
+更新指定用户的信息。支持部分更新，只传入需要修改的字段即可，未传入的字段保持不变。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要更新的用户的唯一标识符。
+</ParamField>
+
+### 请求体参数
+
+<ParamField body="name" type="string">
+  新的用户显示名称，长度 1–100 个字符。
+</ParamField>
+
+<ParamField body="email" type="string">
+  新的邮箱地址，必须是有效的邮件格式，且在当前账户内唯一。修改邮箱后需重新完成邮箱验证。
+</ParamField>
+
+<ParamField body="role" type="string">
+  新的用户角色，可选值为 `admin`、`member`、`viewer`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X PUT https://api.example.com/v1/users/usr_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "role": "admin"
+  }'
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "name": "张三",
+    "email": "zhangsan@example.com",
+    "role": "admin",
+    "created_at": "2024-06-01T08:00:00Z",
+    "updated_at": "2024-07-02T11:45:00Z"
+  }
+}
+```
+
+---
+
+## DELETE /users/\{id\} — 删除用户
+
+从当前账户中永久删除指定用户。删除成功后返回 `204 No Content`，无响应体。
+
+<Warning>
+  此操作不可逆。删除用户后，其账户数据、访问权限和操作记录将一并被移除，无法恢复。
+</Warning>
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要删除的用户的唯一标识符。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X DELETE https://api.example.com/v1/users/usr_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key"
+```
+
+### 示例响应（204 No Content）
+
+```
+HTTP/1.1 204 No Content
+```
+
+响应体为空。

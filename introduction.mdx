@@ -1,0 +1,36 @@
+---
+title: "API 文档介绍 — 开始集成前必读"
+sidebarTitle: "介绍"
+description: "了解 API 文档的整体结构、核心功能和适用场景，为后续集成做好准备。共 130-155 字。"
+---
+
+本文档涵盖一套基于 RESTful 架构的 API 平台，所有接口均返回标准 JSON 格式数据。你可以使用 **API Key** 或 **OAuth 2.0** 两种方式完成身份认证，并通过统一的分页与过滤机制高效查询资源。平台还支持 **Webhook** 推送实时事件，帮助你构建响应式业务流程。此外，我们提供多语言 SDK，让你能够快速在主流开发环境中完成集成。
+
+<CardGroup cols={2}>
+  <Card title="快速开始" icon="bolt" href="/quickstart">
+    5 分钟内发出第一个 API 请求，获取真实响应数据。
+  </Card>
+  <Card title="认证" icon="lock" href="/authentication">
+    了解 API Key 与 OAuth 2.0 的配置与使用方法。
+  </Card>
+  <Card title="API 参考" icon="code" href="/api-reference/overview">
+    查阅所有端点的完整参数、请求与响应示例。
+  </Card>
+  <Card title="Webhook" icon="webhook" href="/guides/webhooks">
+    订阅事件推送，实时接收平台状态变更通知。
+  </Card>
+</CardGroup>
+
+## 核心特性
+
+- **RESTful 设计** — 遵循标准 HTTP 语义，使用 GET / POST / PUT / DELETE 操作资源。
+- **JSON 格式** — 所有请求体与响应体均采用 `application/json` 编码。
+- **多种认证方式** — 同时支持 API Key（服务端推荐）和 OAuth 2.0（用户授权场景）。
+- **分页与过滤** — 通过 `page`、`limit` 及字段过滤参数精准获取所需数据。
+- **Webhook 推送** — 订阅指定事件，平台在状态变更时主动向你的服务端发送通知。
+- **速率限制** — 每个密钥每分钟最多发送 1000 次请求，超出后返回 `429` 状态码。
+- **多语言 SDK** — 官方提供 Python、Node.js、Java、Go 等主流语言的 SDK。
+
+<Note>
+  所有 API 请求必须通过 HTTPS 发送，HTTP 请求会被自动拒绝。
+</Note>

@@ -1,0 +1,139 @@
+---
+title: "常见问题排查 — API 集成问题解决指南"
+sidebarTitle: "问题排查"
+description: "收录了 API 集成中最常见的错误和问题，包括认证失败、超时、数据异常等的排查步骤和解决方法。"
+---
+
+本页收录了开发者在集成过程中最常遇到的问题，每个问题都附有排查步骤和解决方案。如果你的问题不在此列，欢迎联系技术支持。
+
+## 常见错误排查
+
+<AccordionGroup>
+  <Accordion title="收到 401 Unauthorized 错误" icon="lock-keyhole-open">
+    收到 `401 Unauthorized` 表示你的请求未通过身份验证。请按以下步骤逐一排查：
+
+    1. **检查请求头格式** — 确认请求头中包含正确格式的 Authorization 字段：
+       ```http
+       Authorization: Bearer <your_api_key>
+       ```
+       注意 `Bearer` 与密钥之间有一个空格，且不要包含多余的引号或空白字符。
+
+    2. **检查密钥是否已过期或被撤销** — 登录控制台，在 **API 密钥** 页面确认密钥状态为"有效"。已撤销或过期的密钥将立即失效。
+
+    3. **检查是否混用了生产和测试密钥** — 生产密钥（`sk_live_` 前缀）仅可用于生产环境端点，测试密钥（`sk_test_` 前缀）仅可用于测试环境。混用两种密钥会导致认证失败。
+  </Accordion>
+
+  <Accordion title="收到 403 Forbidden 错误" icon="shield-halved">
+    收到 `403 Forbidden` 表示你的密钥虽然有效，但没有访问该资源或端点的权限。
+
+    - **检查密钥的权限范围** — 登录控制台，在 **API 密钥 → 权限** 页面查看该密钥被授予的权限列表。
+    - **确认端点所需权限** — 某些端点（如用户管理、账单信息）需要特定权限，例如**管理员权限**。请参阅对应端点的文档，确认所需的最低权限级别。
+    - **重新签发密钥** — 如需添加权限，你需要在控制台创建一个新的密钥并勾选所需权限，现有密钥的权限无法直接修改。
+  </Accordion>
+
+  <Accordion title="收到 422 Unprocessable Entity 错误" icon="circle-exclamation">
+    收到 `422 Unprocessable Entity` 表示请求体未通过服务端的校验，请求格式正确但字段内容不符合要求。
+
+    - **查看 `details` 字段** — 错误响应体中的 `details` 数组会列出所有校验失败的字段及原因，例如：
+      ```json
+      {
+        "error": "validation_failed",
+        "message": "请求参数校验失败",
+        "details": [
+          {
+            "field": "email",
+            "message": "必须是有效的电子邮件地址"
+          },
+          {
+            "field": "amount",
+            "message": "必须是大于 0 的整数"
+          }
+        ]
+      }
+      ```
+    - **对照文档检查每个字段** — 确认字段类型（字符串、整数、布尔值）、取值范围和必填项是否与 API 文档一致。
+    - **检查 `Content-Type` 请求头** — 发送 JSON 请求体时，必须设置 `Content-Type: application/json`。
+  </Accordion>
+
+  <Accordion title="请求超时" icon="clock">
+    请求超时通常由网络问题、请求数据量过大或服务端处理时间过长引起。请按以下步骤排查：
+
+    1. **检查网络连接** — 确认你的服务器或本地环境能够正常访问 API 域名。可以使用 `curl` 或 `ping` 做基础连通性测试。
+
+    2. **减小单次请求的数据量** — 如果你在单次请求中传入了大量数据（如批量创建），尝试将数据拆分为多次较小的请求。
+
+    3. **对大数据量操作使用分页** — 查询大量记录时，使用 `per_page` 和 `page`（或游标）参数分批获取，而不是一次性拉取所有数据。
+
+    4. **检查 SDK 的 timeout 配置** — 确认你在初始化 SDK 或 HTTP 客户端时设置了合理的超时时间。建议将连接超时设为 **5 秒**，读取超时设为 **30 秒**：
+       ```python
+       client = APIClient(
+           api_key="sk_live_xxx",
+           timeout=30,      # 读取超时（秒）
+           connect_timeout=5  # 连接超时（秒）
+       )
+       ```
+  </Accordion>
+
+  <Accordion title="Webhook 未收到通知" icon="bell-slash">
+    如果你已配置 Webhook 但未收到事件通知，请逐步排查以下几个方面：
+
+    1. **确认端点 URL 可从公网访问** — Webhook 推送来自我们的服务器，你的端点必须有公网可访问的 URL。本地开发时，可以使用 [ngrok](https://ngrok.com) 或类似工具将本地端口暴露到公网。
+
+    2. **检查端点是否在 5 秒内返回 200** — 我们的服务器在推送 Webhook 后等待最多 **5 秒**。如果你的端点未在此时间内返回 `2xx` 状态码，该次推送会被标记为失败并触发重试。建议先将事件存入队列，再异步处理业务逻辑。
+
+    3. **在控制台查看 Webhook 投递日志** — 登录控制台，进入 **Webhooks → 投递日志**，可以查看每次推送的状态、请求内容和响应详情。对于失败的推送，你也可以在此手动触发重试。
+  </Accordion>
+
+  <Accordion title="响应数据与预期不符" icon="magnifying-glass">
+    如果 API 返回的数据与你预期的不一致，请从以下几个角度排查：
+
+    1. **确认请求的资源 ID 正确** — 检查请求路径或参数中的资源 ID（如 `user_id`、`order_id`）是否准确，避免因拼写错误或环境混用（测试/生产）导致查询到错误的资源。
+
+    2. **检查过滤参数是否生效** — 如果使用了查询过滤参数（如 `status=active`），确认参数名称和值的格式与文档一致，注意大小写和枚举值的拼写。
+
+    3. **注意时间字段均为 UTC 时间** — 响应中的 `created_at`、`updated_at` 等时间字段均采用 **UTC 时区**（ISO 8601 格式），例如 `2024-01-15T08:30:00Z`。在展示给用户之前，请在客户端转换为本地时区。
+  </Accordion>
+
+  <Accordion title="分页数据重复或遗漏" icon="list-ol">
+    使用页码分页（`page=1`、`page=2`...）时，如果在遍历过程中底层数据发生了插入或删除，可能导致某些记录被重复返回或被跳过。
+
+    **推荐做法：使用游标分页**
+
+    在数据频繁变更的场景下（如实时日志、订单列表），应使用游标分页（Cursor-based Pagination）替代页码分页：
+
+    ```http
+    # 第一页
+    GET /v1/orders?per_page=50
+
+    # 从响应中获取 next_cursor，传入下一次请求
+    GET /v1/orders?per_page=50&cursor=eyJpZCI6MTIzfQ==
+    ```
+
+    游标分页以数据的唯一标识为锚点，不受数据插入和删除的影响，可确保遍历的完整性和唯一性。
+  </Accordion>
+
+  <Accordion title="SDK 版本兼容性问题" icon="cube">
+    如果升级 SDK 后出现报错，或行为与预期不符，请按以下步骤处理：
+
+    - **确认使用最新版 SDK** — 查看对应语言 SDK 的发布页面，确认当前使用的版本是否为最新稳定版。可通过包管理器查看：
+      ```bash
+      # Python
+      pip show your-sdk-name
+
+      # Node.js
+      npm list your-sdk-name
+      ```
+
+    - **查看 CHANGELOG 确认 Breaking Change** — 在 SDK 仓库的 `CHANGELOG.md` 或 Releases 页面中，搜索 **Breaking Change** 或 **BREAKING** 关键字，了解哪些 API 或参数发生了不兼容变更，并按说明更新你的代码。
+
+    - **锁定版本号** — 在生产环境，建议在 `requirements.txt`（Python）或 `package.json`（Node.js）中锁定 SDK 的版本号，避免自动升级引入非预期的变更。
+  </Accordion>
+</AccordionGroup>
+
+## 联系支持
+
+<Note>
+  如果以上步骤未能解决你的问题，欢迎联系我们的技术支持团队。提交支持请求时，请附上请求的 **`X-Request-Id`** 响应头值，帮助我们快速定位问题根源，大幅缩短排查时间。
+
+  📧 技术支持邮箱：[support@example.com](mailto:support@example.com)
+</Note>

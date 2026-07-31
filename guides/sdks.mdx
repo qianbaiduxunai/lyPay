@@ -1,0 +1,342 @@
+---
+title: "官方 SDK 安装与使用指南"
+sidebarTitle: "SDK"
+description: "使用官方 Python、JavaScript/TypeScript 或 Go SDK 快速集成 API，包含安装步骤和常用操作代码示例。"
+---
+
+官方 SDK 封装了所有 API 端点，提供类型安全的接口、自动重试和错误处理，让你用更少的代码完成集成。
+
+## 安装
+
+根据你的技术栈选择对应的 SDK 安装方式：
+
+<Tabs>
+
+<Tab title="Python">
+  要求 Python 3.8 及以上版本。使用 pip 安装：
+
+  ```bash
+  pip install example-sdk
+  ```
+
+  如果使用 Poetry 管理依赖：
+
+  ```bash
+  poetry add example-sdk
+  ```
+</Tab>
+
+<Tab title="JavaScript / TypeScript">
+  支持 Node.js 16+ 及现代浏览器环境，原生支持 TypeScript 类型声明。
+
+  使用 npm：
+
+  ```bash
+  npm install @example/sdk
+  ```
+
+  或使用 yarn / pnpm：
+
+  ```bash
+  yarn add @example/sdk
+  # 或
+  pnpm add @example/sdk
+  ```
+</Tab>
+
+<Tab title="Go">
+  要求 Go 1.18 及以上版本：
+
+  ```bash
+  go get github.com/example/sdk-go
+  ```
+
+  在你的模块中导入：
+
+  ```go
+  import sdk "github.com/example/sdk-go"
+  ```
+</Tab>
+
+</Tabs>
+
+---
+
+## 初始化客户端
+
+强烈建议将 API 密钥存储在环境变量中，而非硬编码在源码里。
+
+<CodeGroup>
+
+```python Python
+import os
+from example_sdk import Client
+
+client = Client(
+    api_key=os.environ["API_KEY"],
+    # 可选：自定义 base_url、超时等配置
+    # base_url="https://api.your-domain.com",
+    # timeout=30,
+    # max_retries=3,
+)
+```
+
+```typescript TypeScript
+import { Client } from '@example/sdk';
+
+const client = new Client({
+  apiKey: process.env.API_KEY!,
+  // 可选：自定义 base_url、超时等配置
+  // baseUrl: 'https://api.your-domain.com',
+  // timeout: 30000,
+  // maxRetries: 3,
+});
+```
+
+```go Go
+package main
+
+import (
+    "os"
+    sdk "github.com/example/sdk-go"
+)
+
+func main() {
+    client := sdk.NewClient(
+        os.Getenv("API_KEY"),
+        // 可选：传入自定义配置
+        // sdk.WithBaseURL("https://api.your-domain.com"),
+        // sdk.WithTimeout(30 * time.Second),
+        // sdk.WithMaxRetries(3),
+    )
+}
+```
+
+</CodeGroup>
+
+<Note>
+建议使用 `.env` 文件配合 `python-dotenv`（Python）或 `dotenv`（Node.js）在本地开发时管理环境变量，生产环境通过系统环境变量或密钥管理服务注入。
+</Note>
+
+---
+
+## 常用操作
+
+<Tabs>
+
+<Tab title="Python">
+
+```python
+import os
+from example_sdk import Client
+from example_sdk.exceptions import NotFoundError, APIError
+
+client = Client(api_key=os.environ["API_KEY"])
+
+# 获取用户列表
+users = client.users.list(page=1, per_page=20, status="active")
+for user in users.data:
+    print(f"{user.id}: {user.name}")
+
+# 创建用户
+new_user = client.users.create(
+    name="张三",
+    email="zhangsan@example.com",
+    role="member"
+)
+print(f"用户已创建，ID：{new_user.id}")
+
+# 更新用户
+updated_user = client.users.update(
+    user_id=new_user.id,
+    name="张三（已更新）",
+    role="admin"
+)
+print(f"用户已更新：{updated_user.name}")
+
+# 删除用户
+client.users.delete(user_id=new_user.id)
+print("用户已删除")
+```
+
+</Tab>
+
+<Tab title="TypeScript">
+
+```typescript
+import { Client } from '@example/sdk';
+
+const client = new Client({ apiKey: process.env.API_KEY! });
+
+// 获取用户列表
+const users = await client.users.list({ page: 1, perPage: 20, status: 'active' });
+users.data.forEach((user) => {
+  console.log(`${user.id}: ${user.name}`);
+});
+
+// 创建用户
+const newUser = await client.users.create({
+  name: '张三',
+  email: 'zhangsan@example.com',
+  role: 'member',
+});
+console.log(`用户已创建，ID：${newUser.id}`);
+
+// 更新用户
+const updatedUser = await client.users.update(newUser.id, {
+  name: '张三（已更新）',
+  role: 'admin',
+});
+console.log(`用户已更新：${updatedUser.name}`);
+
+// 删除用户
+await client.users.delete(newUser.id);
+console.log('用户已删除');
+```
+
+</Tab>
+
+<Tab title="Go">
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "os"
+    sdk "github.com/example/sdk-go"
+)
+
+func main() {
+    client := sdk.NewClient(os.Getenv("API_KEY"))
+    ctx := context.Background()
+
+    // 获取用户列表
+    users, err := client.Users.List(ctx, &sdk.ListUsersParams{
+        Page:    1,
+        PerPage: 20,
+        Status:  "active",
+    })
+    if err != nil {
+        panic(err)
+    }
+    for _, user := range users.Data {
+        fmt.Printf("%s: %s\n", user.ID, user.Name)
+    }
+
+    // 创建用户
+    newUser, err := client.Users.Create(ctx, &sdk.CreateUserParams{
+        Name:  "张三",
+        Email: "zhangsan@example.com",
+        Role:  "member",
+    })
+    if err != nil {
+        panic(err)
+    }
+    fmt.Printf("用户已创建，ID：%s\n", newUser.ID)
+
+    // 更新用户
+    updatedUser, err := client.Users.Update(ctx, newUser.ID, &sdk.UpdateUserParams{
+        Name: "张三（已更新）",
+        Role: "admin",
+    })
+    if err != nil {
+        panic(err)
+    }
+    fmt.Printf("用户已更新：%s\n", updatedUser.Name)
+
+    // 删除用户
+    if err := client.Users.Delete(ctx, newUser.ID); err != nil {
+        panic(err)
+    }
+    fmt.Println("用户已删除")
+}
+```
+
+</Tab>
+
+</Tabs>
+
+---
+
+## 错误处理
+
+SDK 会将 HTTP 错误映射为具名异常类，便于精确捕获和处理：
+
+<CodeGroup>
+
+```python Python
+from example_sdk import Client
+from example_sdk.exceptions import (
+    AuthenticationError,  # 401：API 密钥无效或已过期
+    PermissionError,      # 403：权限不足
+    NotFoundError,        # 404：资源不存在
+    RateLimitError,       # 429：超出速率限制
+    APIError,             # 其他 API 错误基类
+)
+
+client = Client(api_key="your_api_key")
+
+try:
+    user = client.users.get("usr_nonexistent")
+except AuthenticationError as e:
+    print(f"认证失败：{e.message}，请检查 API 密钥")
+except PermissionError as e:
+    print(f"权限不足：{e.message}")
+except NotFoundError as e:
+    print(f"资源不存在：{e.message}")
+except RateLimitError as e:
+    print(f"速率限制，{e.retry_after} 秒后重试")
+except APIError as e:
+    print(f"API 错误 [{e.status_code}]：{e.message}")
+```
+
+```typescript TypeScript
+import { Client, AuthenticationError, NotFoundError, RateLimitError, APIError } from '@example/sdk';
+
+const client = new Client({ apiKey: 'your_api_key' });
+
+try {
+  const user = await client.users.get('usr_nonexistent');
+} catch (error) {
+  if (error instanceof AuthenticationError) {
+    console.error(`认证失败：${error.message}，请检查 API 密钥`);
+  } else if (error instanceof NotFoundError) {
+    console.error(`资源不存在：${error.message}`);
+  } else if (error instanceof RateLimitError) {
+    console.error(`速率限制，${error.retryAfter} 秒后重试`);
+  } else if (error instanceof APIError) {
+    console.error(`API 错误 [${error.statusCode}]：${error.message}`);
+  } else {
+    throw error; // 重新抛出非 API 错误
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## 配置选项
+
+初始化客户端时，可以通过以下配置项自定义 SDK 行为：
+
+| 配置项 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `api_key` / `apiKey` | string | — | **必填**。API 密钥，建议从环境变量读取 |
+| `base_url` / `baseUrl` | string | `https://api.example.com` | 自定义 API 域名，适用于私有化部署场景 |
+| `timeout` | number | `30`（秒） | 单次请求的超时时间，超时后抛出 `TimeoutError` |
+| `max_retries` / `maxRetries` | number | `3` | 遇到网络错误或 5xx 时的最大重试次数，设为 `0` 可禁用重试 |
+
+<Tip>
+所有 SDK 均支持**异步模式**：
+
+- **Python SDK** 提供 `AsyncClient`，基于 `asyncio` / `aiohttp`，适合在 FastAPI、异步脚本等场景中使用：
+  ```python
+  from example_sdk import AsyncClient
+  async with AsyncClient(api_key=os.environ["API_KEY"]) as client:
+      users = await client.users.list()
+  ```
+- **TypeScript SDK** 的所有方法均原生返回 `Promise`，可直接配合 `async/await` 或 `.then()` 使用，无需额外配置。
+</Tip>

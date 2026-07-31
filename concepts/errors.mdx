@@ -1,0 +1,250 @@
+---
+title: "API 错误处理 — 错误码与异常响应格式"
+sidebarTitle: "错误处理"
+description: "了解 API 统一的错误响应格式、常见错误码的含义以及如何在代码中优雅地处理异常情况。"
+---
+
+当请求处理失败时，API 会返回一个结构化的错误响应——其中包含机器可读的错误码（`code`）和面向用户的错误描述（`message`）。统一的错误格式让你能够在代码中以一致的方式捕获并处理各类异常情况。
+
+## 错误响应格式
+
+所有错误响应均包含一个顶层的 `error` 对象，结构如下：
+
+```json
+{
+  "error": {
+    "code": "invalid_api_key",
+    "message": "提供的 API 密钥无效或已过期。",
+    "request_id": "req_xyz789",
+    "docs_url": "https://docs.example.com/authentication"
+  }
+}
+```
+
+### 字段说明
+
+<ResponseField name="error.code" type="string" required>
+  机器可读的错误标识符，使用下划线命名的英文字符串（如 `invalid_api_key`）。建议在代码中通过此字段判断错误类型，而不是依赖 HTTP 状态码或 `message` 文本。
+</ResponseField>
+
+<ResponseField name="error.message" type="string" required>
+  面向人类的错误描述，使用中文说明错误原因，适合直接展示给用户或记录在日志中。
+</ResponseField>
+
+<ResponseField name="error.request_id" type="string" required>
+  本次请求的唯一标识符，与响应头中的 `X-Request-Id` 值相同。联系技术支持时请提供此值，以便快速定位问题。
+</ResponseField>
+
+<ResponseField name="error.docs_url" type="string">
+  指向相关文档页面的链接，帮助你进一步了解该错误的成因与解决方法。并非所有错误都会包含此字段。
+</ResponseField>
+
+## 常见错误码
+
+<AccordionGroup>
+  <Accordion title="invalid_api_key — API 密钥无效" icon="key">
+    **HTTP 状态码：** `401 Unauthorized`
+
+    提供的 API 密钥不存在、格式错误或已被撤销。
+
+    **排查步骤：**
+    - 检查请求头中的 `Authorization` 字段格式是否正确，应为 `Bearer sk_live_xxxx`（注意 Bearer 后有空格）。
+    - 前往控制台确认密钥是否仍处于激活状态，未被删除或禁用。
+    - 如密钥确已失效，请重新生成一个新密钥并更新你的配置。
+  </Accordion>
+
+  <Accordion title="rate_limit_exceeded — 超出速率限制" icon="gauge-high">
+    **HTTP 状态码：** `429 Too Many Requests`
+
+    你在当前时间窗口内的请求次数已超出上限。
+
+    **排查步骤：**
+    - 检查响应头中的 `X-RateLimit-Reset` 字段，获取速率限制重置的时间戳，等到该时间后再重试。
+    - 优化业务逻辑，减少不必要的重复请求（例如使用缓存）。
+    - 如需更高的请求配额，请参阅[速率限制文档](/guides/rate-limiting)或联系我们升级套餐。
+  </Accordion>
+
+  <Accordion title="resource_not_found — 资源不存在" icon="circle-question">
+    **HTTP 状态码：** `404 Not Found`
+
+    你请求的资源在系统中不存在。
+
+    **排查步骤：**
+    - 检查 URL 路径中的资源 ID 是否正确，注意区分大小写（如 `usr_001` 与 `USR_001` 不同）。
+    - 确认该资源未被删除。若资源已被删除，`DELETE` 请求会返回 `204 No Content`，后续获取该资源则会返回此错误。
+    - 通过列表接口确认目标资源确实存在于你的账户下。
+  </Accordion>
+
+  <Accordion title="validation_error — 请求参数校验失败" icon="triangle-exclamation">
+    **HTTP 状态码：** `422 Unprocessable Entity`
+
+    请求体中的一个或多个字段未通过校验，例如类型不匹配、超出长度限制或缺少必填字段。
+
+    **排查步骤：**
+    - 查看错误响应中的 `details` 字段（部分接口会附带），其中列出了所有校验失败的具体字段及原因。
+    - 对照接口文档，检查每个字段的类型、格式要求（如日期格式、枚举值范围）和长度限制。
+    - 字符串字段的最大长度为 255 个字符，超出此限制会触发此错误。
+  </Accordion>
+
+  <Accordion title="insufficient_permissions — 权限不足" icon="lock">
+    **HTTP 状态码：** `403 Forbidden`
+
+    你的 API 密钥没有执行此操作所需的权限。
+
+    **排查步骤：**
+    - 前往控制台查看该 API 密钥的权限范围（Scopes），确认其包含所需的操作权限（如 `users:write`）。
+    - 如需扩展权限，请重新生成一个具有相应权限的密钥，或联系账户管理员调整配置。
+    - 注意区分 `401`（未认证）与 `403`（已认证但无权限）两种情况。
+  </Accordion>
+
+  <Accordion title="internal_server_error — 服务端内部错误" icon="server">
+    **HTTP 状态码：** `500 Internal Server Error`
+
+    服务端在处理你的请求时发生了意外错误，这通常不是客户端的问题。
+
+    **排查步骤：**
+    - 记录响应中的 `request_id`，稍后重试请求。
+    - 如错误持续出现，请携带 `request_id` 联系技术支持，我们将帮助定位根因。
+    - 建议在代码中针对 `5xx` 错误实现自动重试逻辑（参见下方最佳实践）。
+  </Accordion>
+</AccordionGroup>
+
+## 错误处理最佳实践
+
+以下示例展示了如何在代码中优雅地捕获并处理 API 错误：
+
+<CodeGroup>
+
+```python Python
+import requests
+import time
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def create_user(name: str, email: str, api_key: str) -> dict:
+    url = "https://api.example.com/v1/users"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    payload = {"name": name, "email": email}
+
+    max_retries = 3
+    retry_delay = 1  # 初始等待秒数（指数退避）
+
+    for attempt in range(max_retries):
+        try:
+            response = requests.post(url, json=payload, headers=headers, timeout=10)
+
+            # 2xx：请求成功
+            if response.status_code in (200, 201):
+                return response.json()["data"]
+
+            error = response.json().get("error", {})
+            code = error.get("code", "unknown_error")
+            message = error.get("message", "未知错误")
+            request_id = error.get("request_id", "N/A")
+
+            logger.error(
+                "API 错误 | 状态码: %s | 错误码: %s | 消息: %s | Request-ID: %s",
+                response.status_code, code, message, request_id,
+            )
+
+            # 4xx 客户端错误：无需重试，直接抛出
+            if 400 <= response.status_code < 500:
+                if code == "invalid_api_key":
+                    raise ValueError(f"API 密钥无效，请检查配置。Request-ID: {request_id}")
+                elif code == "validation_error":
+                    raise ValueError(f"参数校验失败：{message}。Request-ID: {request_id}")
+                elif code == "insufficient_permissions":
+                    raise PermissionError(f"权限不足：{message}。Request-ID: {request_id}")
+                else:
+                    raise RuntimeError(f"请求错误（{code}）：{message}。Request-ID: {request_id}")
+
+            # 5xx 服务端错误：指数退避重试
+            if response.status_code >= 500:
+                if attempt < max_retries - 1:
+                    wait = retry_delay * (2 ** attempt)
+                    logger.warning("服务端错误，%s 秒后重试（第 %s 次）...", wait, attempt + 1)
+                    time.sleep(wait)
+                    continue
+                else:
+                    raise RuntimeError(
+                        f"服务端持续错误，已重试 {max_retries} 次。Request-ID: {request_id}"
+                    )
+
+        except requests.exceptions.Timeout:
+            logger.warning("请求超时，第 %s 次重试...", attempt + 1)
+            if attempt < max_retries - 1:
+                time.sleep(retry_delay * (2 ** attempt))
+            else:
+                raise RuntimeError("请求多次超时，请检查网络连接。")
+
+    raise RuntimeError("已达最大重试次数，操作失败。")
+```
+
+```javascript JavaScript
+const API_BASE = "https://api.example.com/v1";
+
+async function createUser(name, email, apiKey) {
+  const url = `${API_BASE}/users`;
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  const body = JSON.stringify({ name, email });
+
+  const MAX_RETRIES = 3;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    const response = await fetch(url, { method: "POST", headers, body });
+
+    // 2xx：请求成功
+    if (response.ok) {
+      const { data } = await response.json();
+      return data;
+    }
+
+    const { error = {} } = await response.json();
+    const { code = "unknown_error", message = "未知错误", request_id: requestId = "N/A" } = error;
+
+    console.error(
+      `API 错误 | 状态码: ${response.status} | 错误码: ${code} | 消息: ${message} | Request-ID: ${requestId}`
+    );
+
+    // 4xx 客户端错误：无需重试，直接抛出
+    if (response.status >= 400 && response.status < 500) {
+      const errorMap = {
+        invalid_api_key: `API 密钥无效，请检查配置。Request-ID: ${requestId}`,
+        validation_error: `参数校验失败：${message}。Request-ID: ${requestId}`,
+        insufficient_permissions: `权限不足：${message}。Request-ID: ${requestId}`,
+        rate_limit_exceeded: `超出速率限制，请稍后再试。Request-ID: ${requestId}`,
+      };
+      throw new Error(errorMap[code] ?? `请求错误（${code}）：${message}。Request-ID: ${requestId}`);
+    }
+
+    // 5xx 服务端错误：指数退避重试
+    if (response.status >= 500) {
+      if (attempt < MAX_RETRIES - 1) {
+        const waitMs = 1000 * Math.pow(2, attempt);
+        console.warn(`服务端错误，${waitMs / 1000} 秒后重试（第 ${attempt + 1} 次）...`);
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+      } else {
+        throw new Error(`服务端持续错误，已重试 ${MAX_RETRIES} 次。Request-ID: ${requestId}`);
+      }
+    }
+  }
+
+  throw new Error("已达最大重试次数，操作失败。");
+}
+```
+
+</CodeGroup>
+
+<Tip>
+  遇到 `5xx` 错误时建议实现**指数退避**重试策略：初始等待 **1 秒**，每次重试等待时间翻倍，**最多重试 3 次**。这样可以有效应对服务端的短暂抖动，同时避免在服务异常期间造成额外的请求压力。
+</Tip>

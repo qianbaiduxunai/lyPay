@@ -1,47 +1,92 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "5 分钟快速开始 — 发出第一个 API 请求"
+sidebarTitle: "快速开始"
+description: "通过本指南，你将在 5 分钟内获取 API 密钥、构造请求并收到第一个成功响应。"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+本指南将带你完成三个核心步骤：获取 API 密钥、发送第一个经过认证的请求，以及解读返回的响应数据。你不需要任何特殊的前置配置，只需选择你熟悉的 HTTP 客户端，即可立即开始。
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="获取 API 密钥">
+    登录 [控制台](https://console.example.com)，依次进入 **设置 → API 密钥**，点击「创建密钥」按钮即可生成一个新密钥。
 
-    ```bash
-    npm install your-package
-    ```
+    密钥以 `sk_live_` 开头，**只在创建时显示一次**，请立即复制并妥善保存。若不慎丢失，你需要撤销旧密钥并重新生成。
+
+    <Note>
+      不要将密钥硬编码到源代码中。建议使用环境变量 `API_KEY` 存储。
+    </Note>
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="安装 HTTP 客户端">
+    根据你使用的语言，安装对应的 HTTP 客户端库。
+
+    <CodeGroup>
+      ```bash cURL
+      # cURL 已内置于大多数操作系统，无需额外安装
+      curl --version
+      ```
+
+      ```bash Python
+      pip install requests
+      ```
+
+      ```bash Node.js
+      npm install axios
+      ```
+    </CodeGroup>
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
+  <Step title="发送第一个请求">
+    使用你的 API 密钥替换示例中的 `sk_live_your_key_here`，然后运行以下代码：
+
+    <CodeGroup>
+      ```bash cURL
+      curl -X GET "https://api.example.com/v1/users" \
+        -H "Authorization: Bearer sk_live_your_key_here" \
+        -H "Content-Type: application/json"
+      ```
+
+      ```python Python
+      import requests
+
+      api_key = "sk_live_your_key_here"
+      resp = requests.get(
+          "https://api.example.com/v1/users",
+          headers={"Authorization": f"Bearer {api_key}"}
+      )
+      print(resp.json())
+      ```
+
+      ```javascript Node.js
+      const axios = require('axios');
+
+      const response = await axios.get('https://api.example.com/v1/users', {
+        headers: { Authorization: 'Bearer sk_live_your_key_here' }
+      });
+      console.log(response.data);
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="解读响应">
+    请求成功后，你将收到如下 JSON 响应。`data` 数组包含返回的资源列表，`total` 表示符合条件的总记录数，`page` 表示当前页码。
+
+    ```json 成功响应示例
+    {
+      "data": [
+        {
+          "id": "usr_001",
+          "name": "张三",
+          "email": "zhangsan@example.com"
+        }
+      ],
+      "total": 1,
+      "page": 1
+    }
     ```
   </Step>
 </Steps>
 
 <Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+  遇到 `401 Unauthorized` 错误？请检查 `Authorization` 请求头格式是否正确，密钥前需要加 `Bearer ` 前缀（注意 Bearer 与密钥之间有一个空格）。
 </Tip>

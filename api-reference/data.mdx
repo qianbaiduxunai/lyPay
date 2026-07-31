@@ -1,0 +1,265 @@
+---
+title: "数据资源 API — REST 端点参考"
+sidebarTitle: "数据 /data"
+description: "数据资源端点参考，包括列出数据条目、创建新条目和按条件检索数据的完整接口定义与示例。"
+---
+
+数据 API 用于管理平台上的数据条目。每条数据包含唯一 ID、键值内容和时间戳，支持灵活的过滤与排序。数据条目采用键值对模型存储，`value` 字段可承载任意合法的 JSON 结构，适用于配置项、业务记录、用户偏好等多种使用场景。
+
+---
+
+## GET /data — 列出数据条目
+
+获取当前账户下的所有数据条目，支持按时间范围和键名进行过滤，结果以分页形式返回。
+
+### 查询参数
+
+<ParamField query="page" type="integer" default="1">
+  页码，从 `1` 开始。
+</ParamField>
+
+<ParamField query="limit" type="integer" default="20">
+  每页返回的数据条目数量，最大值为 `100`。
+</ParamField>
+
+<ParamField query="sort" type="string" default="-created_at">
+  排序字段，支持 `created_at`、`updated_at`、`key`。在字段名前加 `-` 表示降序（默认），不加前缀表示升序。
+</ParamField>
+
+<ParamField query="created_after" type="string">
+  过滤在此时间之后创建的条目，格式为 ISO 8601，例如 `2024-06-01T00:00:00Z`。
+</ParamField>
+
+<ParamField query="created_before" type="string">
+  过滤在此时间之前创建的条目，格式为 ISO 8601，例如 `2024-06-30T23:59:59Z`。可与 `created_after` 组合使用以指定时间范围。
+</ParamField>
+
+<ParamField query="key" type="string">
+  按键名精确过滤，返回 `key` 字段与此值完全匹配的条目。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET "https://api.example.com/v1/data?page=1&limit=20&created_after=2024-06-01T00:00:00Z" \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": [
+    {
+      "id": "dat_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+      "key": "user_preferences",
+      "value": {
+        "theme": "dark",
+        "language": "zh-CN",
+        "notifications": true
+      },
+      "metadata": {
+        "source": "web_app",
+        "version": "2"
+      },
+      "created_at": "2024-06-10T09:00:00Z",
+      "updated_at": "2024-06-20T14:30:00Z"
+    },
+    {
+      "id": "dat_02IYA0L4N3Q8R5S6T7U8V9W0Y",
+      "key": "app_config",
+      "value": {
+        "max_upload_size": 104857600,
+        "allowed_formats": ["pdf", "png", "jpg"]
+      },
+      "metadata": null,
+      "created_at": "2024-06-12T11:20:00Z",
+      "updated_at": "2024-06-12T11:20:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 43,
+    "has_next": true
+  }
+}
+```
+
+---
+
+## POST /data — 创建数据条目
+
+创建一条新的数据条目。`key` 在当前账户内必须唯一，`value` 可以是任意合法的 JSON 值。
+
+### 请求体参数
+
+<ParamField body="key" type="string" required>
+  数据条目的键名，在当前账户内必须唯一。建议使用小写字母和下划线组合的命名风格，例如 `user_preferences`、`app_config`。
+</ParamField>
+
+<ParamField body="value" type="object" required>
+  数据条目的值，可以是任意合法的 JSON 类型，包括对象（`{}`）、数组（`[]`）、字符串、数字或布尔值。单条条目的 `value` 大小上限为 1MB。
+</ParamField>
+
+<ParamField body="metadata" type="object">
+  附加的元数据对象，用于存储与业务逻辑无关的辅助信息，例如数据来源、版本号等。为可选字段，不传时默认为 `null`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X POST https://api.example.com/v1/data \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "key": "feature_flags",
+    "value": {
+      "dark_mode": true,
+      "beta_editor": false,
+      "max_export_rows": 5000
+    },
+    "metadata": {
+      "environment": "production",
+      "updated_by": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X"
+    }
+  }'
+```
+
+### 示例响应（201 Created）
+
+```json
+{
+  "data": {
+    "id": "dat_03JZB1M5O4R9S6T7U8V9W0X1Z",
+    "key": "feature_flags",
+    "value": {
+      "dark_mode": true,
+      "beta_editor": false,
+      "max_export_rows": 5000
+    },
+    "metadata": {
+      "environment": "production",
+      "updated_by": "usr_01HXZ9K3M2P7Q8R4S5T6V7W8X"
+    },
+    "created_at": "2024-07-01T10:00:00Z",
+    "updated_at": "2024-07-01T10:00:00Z"
+  }
+}
+```
+
+<Warning>
+  键名（`key`）一旦创建后不可修改。如需更改键名，请删除原条目并重新创建。
+</Warning>
+
+---
+
+## GET /data/\{id\} — 获取单条数据
+
+根据数据条目的唯一 ID 获取其完整信息。
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  数据条目的唯一标识符，格式为 `dat_` 前缀加随机字符串，例如 `dat_01HXZ9K3M2P7Q8R4S5T6V7W8X`。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X GET https://api.example.com/v1/data/dat_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Accept: application/json"
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "dat_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "key": "user_preferences",
+    "value": {
+      "theme": "dark",
+      "language": "zh-CN",
+      "notifications": true
+    },
+    "metadata": {
+      "source": "web_app",
+      "version": "2"
+    },
+    "created_at": "2024-06-10T09:00:00Z",
+    "updated_at": "2024-06-20T14:30:00Z"
+  }
+}
+```
+
+---
+
+## PUT /data/\{id\} — 更新数据条目
+
+更新指定数据条目的 `value` 或 `metadata` 字段。支持部分更新，未传入的字段保持不变。
+
+<Info>
+  `key` 字段不可通过此端点修改。如需更改键名，请删除原条目并重新创建一条新的条目。
+</Info>
+
+### 路径参数
+
+<ParamField path="id" type="string" required>
+  要更新的数据条目的唯一标识符。
+</ParamField>
+
+### 请求体参数
+
+<ParamField body="value" type="object">
+  更新后的数据值，将**完整替换**原有的 `value` 内容（非深度合并）。请确保传入完整的新值对象。
+</ParamField>
+
+<ParamField body="metadata" type="object">
+  更新后的元数据对象，同样为**完整替换**语义。传入 `null` 可清除元数据。
+</ParamField>
+
+### 示例请求
+
+```bash
+curl -X PUT https://api.example.com/v1/data/dat_01HXZ9K3M2P7Q8R4S5T6V7W8X \
+  -H "Authorization: Bearer sk_live_your_key" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{
+    "value": {
+      "theme": "light",
+      "language": "zh-CN",
+      "notifications": false
+    },
+    "metadata": {
+      "source": "mobile_app",
+      "version": "3"
+    }
+  }'
+```
+
+### 示例响应
+
+```json
+{
+  "data": {
+    "id": "dat_01HXZ9K3M2P7Q8R4S5T6V7W8X",
+    "key": "user_preferences",
+    "value": {
+      "theme": "light",
+      "language": "zh-CN",
+      "notifications": false
+    },
+    "metadata": {
+      "source": "mobile_app",
+      "version": "3"
+    },
+    "created_at": "2024-06-10T09:00:00Z",
+    "updated_at": "2024-07-02T16:00:00Z"
+  }
+}
+```
